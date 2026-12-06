@@ -14,15 +14,15 @@ defineProps({
         <div class="room-card-top">
             <div class="room-symbol">▶</div>
 
-            <span class="room-status" :class="`status-${room.status}`">
-                {{ room.status }}
+            <span class="room-status" :class="`status-${room.status || 'waiting'}`">
+                {{ (room.status || 'waiting').replace('_', ' ') }}
             </span>
         </div>
 
         <h3>{{ room.name }}</h3>
 
         <p class="room-code">
-            Code: {{ room.room_code.substring(0, 8) }}
+            Room ID: {{ room.room_unique_id?.slice(0, 8) || 'Unavailable' }}
         </p>
 
         <div class="room-card-footer">
@@ -30,7 +30,7 @@ defineProps({
                 {{ room.active_participants_count ?? 0 }} participants
             </span>
 
-            <Link :href="`/rooms/${room.room_code}`" class="room-open">
+            <Link :href="`/rooms/${room.room_unique_id}`" class="room-open">
                 Open room →
             </Link>
         </div>

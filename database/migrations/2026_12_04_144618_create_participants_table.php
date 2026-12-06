@@ -45,6 +45,15 @@ return new class extends Migration
             // index
             $table->index(['room_id', 'status']);
         });
+
+        Schema::create('chat_messages', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('room_id')->constrained('rooms')->cascadeOnDelete();
+            $table->foreignId('participant_id')->constrained('participants')->cascadeOnDelete();
+            $table->text('message');
+            $table->timestamps();
+            $table->index(['room_id', 'id']);
+        });
     }
 
     /**
@@ -52,6 +61,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('chat_messages');
         Schema::dropIfExists('participants');
     }
 };

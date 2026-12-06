@@ -23,6 +23,8 @@ return new class extends Migration
             $table->string('name', 150);
             $table->uuid('room_unique_id')->unique();
             $table->text('video_url');
+            $table->string('video_source', 20)->default('direct');
+            $table->enum('join_mode', ['approval', 'automatic'])->default('approval');
 
             // Room lifecycle: waiting, active, ended
             $table->enum('status', [

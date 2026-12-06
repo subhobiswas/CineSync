@@ -2,11 +2,25 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\RoomController;
+use App\Models\Room;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Welcome');
+Route::get('/', function (Request $request) {
+    $user = $request->user();
+    $rooms = $user
+        ? Room::query()
+            ->where('host_id', $user->id)
+            ->withCount('activeParticipants')
+            ->latest()
+            ->get()
+        : collect();
+
+    return Inertia::render('Welcome', [
+        'rooms' => $rooms,
+        'authenticated' => (bool) $user,
+    ]);
 })->name('home');
 Route::get('/rooms/create', function () {
     return Inertia::render('Rooms/Create');
@@ -15,6 +29,14 @@ Route::get('/rooms/create', function () {
 Route::post('/rooms', [RoomController::class, 'store'])->name('rooms.store');
 Route::get('/rooms/{room_unique_id}/playback', [RoomController::class, 'playback'])->name('rooms.playback');
 Route::post('/rooms/{room_unique_id}/playback', [RoomController::class, 'updatePlayback'])->name('rooms.playback.update');
+Route::post('/rooms/{room_unique_id}/end', [RoomController::class, 'endRoom'])->name('rooms.end');
+Route::post('/rooms/{room_unique_id}/join', [RoomController::class, 'join'])->name('rooms.join');
+Route::get('/rooms/{room_unique_id}/participants', [RoomController::class, 'participants'])->name('rooms.participants');
+Route::post('/rooms/{room_unique_id}/participants/{participant_id}', [RoomController::class, 'decideParticipant'])->name('rooms.participants.decide');
+Route::get('/rooms/{room_unique_id}/messages', [RoomController::class, 'messages'])->name('rooms.messages');
+Route::post('/rooms/{room_unique_id}/messages', [RoomController::class, 'sendMessage'])->name('rooms.messages.store');
+Route::delete('/rooms/{room_unique_id}/messages/{message_id}', [RoomController::class, 'deleteMessage'])->name('rooms.messages.delete');
+Route::post('/rooms/{room_unique_id}/participants/{participant_id}/mute', [RoomController::class, 'muteParticipant'])->name('rooms.participants.mute');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login-form');
 Route::post('/login', [AuthController::class, 'login'])->name('login');

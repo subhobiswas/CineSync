@@ -63,7 +63,7 @@ function handleCreateRoom(data) {
                                 </button>
                             </Link>
 
-                            <JoinRoomCard @click="activeForm = 'join'" />
+                            <JoinRoomCard />
                         </div>
 
                         <div class="hero-stats">
@@ -151,15 +151,24 @@ function handleCreateRoom(data) {
                         </p>
                     </div>
 
-                    <span class="room-total">
-                        {{ rooms.length }} Rooms
-                    </span>
+                    <div class="rooms-heading-actions">
+                        <span class="room-total">
+                            {{ rooms.length }} {{ rooms.length === 1 ? 'room' : 'rooms' }}
+                        </span>
+                        <Link v-if="authenticated" href="/rooms/create" class="btn btn-cine rooms-create-link">
+                            + Create room
+                        </Link>
+                    </div>
                 </div>
 
                 <div v-if="!authenticated" class="empty-state">
                     <div class="empty-icon">▶</div>
                     <h3>Sign in to manage your rooms</h3>
                     <p>Your created rooms will appear here.</p>
+                    <div class="d-flex justify-content-center gap-2 mt-3">
+                        <Link href="/login" class="btn btn-cine">Sign in</Link>
+                        <Link href="/register" class="rooms-secondary-link">Create an account</Link>
+                    </div>
                 </div>
 
                 <div v-else-if="rooms.length === 0" class="empty-state">
@@ -167,9 +176,9 @@ function handleCreateRoom(data) {
                     <h3>No rooms yet</h3>
                     <p>Create your first room and invite your friends.</p>
 
-                    <button class="btn btn-cine mt-2" @click="activeForm = 'create'">
+                    <Link href="/rooms/create" class="btn btn-cine mt-2">
                         Create your first room
-                    </button>
+                    </Link>
                 </div>
 
                 <div v-else class="row g-4">

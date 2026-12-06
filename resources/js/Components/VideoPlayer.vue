@@ -16,7 +16,6 @@ let player = null;
 let setupToken = 0;
 let applyingRemoteState = false;
 let lastPositionReport = 0;
-let syncRetryTimer = null;
 
 function reportPlayback() {
     if (!player || applyingRemoteState || !props.controls || player.isDisposed()) return;
@@ -187,24 +186,24 @@ async function setupPlayer() {
     }
 }
 
-async function resumePlayback() {
-    if (!player || player.isDisposed()) return false;
-    if (player.readyState() < 2) {
-        await new Promise((resolve) => {
-            const finish = () => {
-                player?.off('canplay', finish);
-                if (syncRetryTimer) window.clearTimeout(syncRetryTimer);
-                resolve();
-            };
-            player.one('canplay', finish);
-            syncRetryTimer = window.setTimeout(finish, 15000);
-        });
-    }
+function resumePlayback() {
+    if (!player || player.isDisposed()) return Promise.resolve(false);
     try {
-        await applyPlaybackState(props.playbackState);
-        return player && !player.paused();
+        // Call play directly from the click handler so the browser recognizes
+        // the guest's gesture and does not block playback as autoplay.
+        const playRequest = player.play();
+        return new Promise((resolve) => {
+            const timer = window.setTimeout(() => resolve(false), 8000);
+            Promise.resolve(playRequest).then((started) => {
+                window.clearTimeout(timer);
+                resolve(started !== false);
+            }).catch(() => {
+                window.clearTimeout(timer);
+                resolve(false);
+            });
+        });
     } catch {
-        return false;
+        return Promise.resolve(false);
     }
 }
 
@@ -215,13 +214,12 @@ watch(() => props.playbackState, (state) => applyPlaybackState(state), { deep: t
 onMounted(setupPlayer);
 onBeforeUnmount(() => {
     setupToken++;
-    if (syncRetryTimer) window.clearTimeout(syncRetryTimer);
     destroyPlayer();
 });
 </script>
 
 <template>
-    <div class="cine-player">
+    <div class="cine-player" :class="{ 'guest-player': !controls }">
         <video v-if="isNativeSource" ref="videoElement" class="video-js vjs-big-play-centered" playsinline />
 
         <iframe v-else-if="embedUrl" :src="embedUrl" class="player-frame"
@@ -247,6 +245,10 @@ onBeforeUnmount(() => {
 .player-frame {
     width: 100%;
     height: 100%;
+}
+
+.guest-player :deep(.vjs-big-play-button) {
+    display: none;
 }
 
 .player-frame {
