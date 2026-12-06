@@ -3,7 +3,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Room;
 use App\Models\Participant;
-use App\Models\ChatMessage;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
@@ -184,64 +183,6 @@ class RoomController extends Controller
         return response()->json($this->participantData($participant));
     }
 
-    public function messages(Request $request, string $roomUniqueId)
-    {
-        $room = Room::where('room_unique_id', $roomUniqueId)->firstOrFail();
-        abort_if($room->status === 'ended', 410, 'This room has ended.');
-        abort_unless($room->chat_enabled, 403, 'Chat is disabled for this room.');
-        $this->chatParticipant($request, $room);
-
-        $messages = ChatMessage::where('room_id', $room->id)
-            ->with('participant:id,display_name')
-            ->orderByDesc('id')
-            ->limit(100)
-            ->get()
-            ->reverse()
-            ->values();
-
-        return response()->json($messages->map(fn (ChatMessage $message) => [
-            'id' => $message->id,
-            'participant_id' => $message->participant_id,
-            'sender_name' => $message->participant?->display_name ?? 'Guest',
-            'message' => $message->message,
-            'timestamp' => $message->created_at->toIso8601String(),
-        ]))->header('Cache-Control', 'no-store');
-    }
-
-    public function sendMessage(Request $request, string $roomUniqueId)
-    {
-        $room = Room::where('room_unique_id', $roomUniqueId)->firstOrFail();
-        abort_if($room->status === 'ended', 410, 'This room has ended.');
-        abort_unless($room->chat_enabled, 403, 'Chat is disabled for this room.');
-        $participant = $this->chatParticipant($request, $room);
-        abort_if($participant->is_muted, 403, 'You are muted in this room.');
-        $data = $request->validate(['message' => ['required', 'string', 'max:1000']]);
-
-        $message = ChatMessage::create([
-            'room_id' => $room->id,
-            'participant_id' => $participant->id,
-            'message' => trim($data['message']),
-        ]);
-
-        return response()->json([
-            'id' => $message->id,
-            'participant_id' => $participant->id,
-            'sender_name' => $participant->display_name,
-            'message' => $message->message,
-            'timestamp' => $message->created_at->toIso8601String(),
-        ], 201);
-    }
-
-    public function deleteMessage(Request $request, string $roomUniqueId, int $messageId)
-    {
-        $room = Room::where('room_unique_id', $roomUniqueId)->firstOrFail();
-        abort_unless($request->user() && (int) $request->user()->id === (int) $room->host_id, 403);
-
-        ChatMessage::where('room_id', $room->id)->whereKey($messageId)->firstOrFail()->delete();
-
-        return response()->noContent();
-    }
-
     public function endRoom(Request $request, string $roomUniqueId)
     {
         $room = Room::where('room_unique_id', $roomUniqueId)->firstOrFail();
@@ -255,19 +196,6 @@ class RoomController extends Controller
         }
 
         return response()->json(['status' => $room->status, 'ended_at' => $room->ended_at]);
-    }
-
-    public function muteParticipant(Request $request, string $roomUniqueId, int $participantId)
-    {
-        $room = Room::where('room_unique_id', $roomUniqueId)->firstOrFail();
-        abort_if($room->status === 'ended', 410, 'This room has ended.');
-        abort_unless($request->user() && (int) $request->user()->id === (int) $room->host_id, 403);
-        $data = $request->validate(['muted' => ['required', 'boolean']]);
-        $participant = $room->activeParticipants()->whereKey($participantId)->where('is_host', false)->firstOrFail();
-        $participant->is_muted = $data['muted'];
-        $participant->save();
-
-        return response()->json($this->participantData($participant));
     }
 
     private function createHostParticipant(Room $room, $user): Participant
@@ -306,18 +234,6 @@ class RoomController extends Controller
     private function participantData(Participant $participant): array
     {
         return $participant->only('id', 'display_name', 'status', 'is_host', 'is_muted');
-    }
-
-    private function chatParticipant(Request $request, Room $room): Participant
-    {
-        if ($request->user() && (int) $request->user()->id === (int) $room->host_id) {
-            return $this->hostParticipant($room, $request->user());
-        }
-
-        $participant = $this->sessionParticipant($request, $room);
-        abort_unless($participant && $participant->status === 'approved', 403, 'Join the room before using chat.');
-
-        return $participant;
     }
 
     public function playback(string $roomUniqueId)

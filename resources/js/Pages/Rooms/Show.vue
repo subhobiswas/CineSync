@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { Link } from "@inertiajs/vue3";
 import axios from "axios";
+import echo from "@/echo";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import VideoPlayer from "@/Components/VideoPlayer.vue";
 import { toast } from "vue-sonner";
@@ -58,6 +59,7 @@ let playbackRequestPending = false;
 let roomPollTimer = null;
 let roomRequestPending = false;
 let chatRequestPending = false;
+let chatChannel = null;
 
 async function requestToJoin() {
     joining.value = true;
@@ -135,12 +137,38 @@ async function refreshMessages() {
     chatRequestPending = true;
     try {
         const { data } = await axios.get(`/rooms/${roomCode}/messages`);
-        chatMessages.value = data;
+        mergeMessages(data);
     } catch {
         // Keep the current messages if the connection drops briefly.
     } finally {
         chatRequestPending = false;
     }
+}
+
+function mergeMessages(messages) {
+    const merged = new Map();
+    [...messages, ...chatMessages.value].forEach((message) => merged.set(message.id, message));
+    chatMessages.value = [...merged.values()]
+        .sort((a, b) => a.id - b.id)
+        .slice(-100);
+}
+
+function startChat() {
+    if (chatChannel || typeof window === "undefined" || !hasRoomAccess.value || !props.room.chat_enabled || roomEnded.value) return;
+
+    chatChannel = echo.private(`rooms.${roomCode}`)
+        .listen(".chat.message.sent", ({ message }) => mergeMessages([message]))
+        .listen(".chat.message.deleted", ({ message_id: messageId }) => {
+            chatMessages.value = chatMessages.value.filter((message) => message.id !== messageId);
+        });
+
+    refreshMessages();
+}
+
+function stopChat() {
+    if (!chatChannel || typeof window === "undefined") return;
+    echo.leave(`rooms.${roomCode}`);
+    chatChannel = null;
 }
 
 async function sendChatMessage() {
@@ -150,9 +178,9 @@ async function sendChatMessage() {
     sendingMessage.value = true;
     chatError.value = "";
     try {
-        await axios.post(`/rooms/${roomCode}/messages`, { message });
+        const { data } = await axios.post(`/rooms/${roomCode}/messages`, { message });
+        mergeMessages([data]);
         chatText.value = "";
-        await refreshMessages();
     } catch (error) {
         chatError.value = error.response?.data?.message || "Message could not be sent.";
     } finally {
@@ -163,7 +191,7 @@ async function sendChatMessage() {
 async function deleteChatMessage(message) {
     try {
         await axios.delete(`/rooms/${roomCode}/messages/${message.id}`);
-        await refreshMessages();
+        chatMessages.value = chatMessages.value.filter((item) => item.id !== message.id);
     } catch {
         toast.error("Could not remove this message.");
     }
@@ -251,10 +279,9 @@ async function resumeGuestPlayback() {
 onMounted(() => {
     if (roomEnded.value) return;
     refreshRoomPeople();
-    refreshMessages();
+    startChat();
     roomPollTimer = window.setInterval(() => {
         refreshRoomPeople();
-        refreshMessages();
     }, 1800);
     if (!props.isHost) {
         refreshPlayback();
@@ -262,9 +289,15 @@ onMounted(() => {
     }
 });
 
+watch(
+    () => hasRoomAccess.value && props.room.chat_enabled && !roomEnded.value,
+    (canChat) => canChat ? startChat() : stopChat(),
+);
+
 onBeforeUnmount(() => {
     if (playbackTimer) window.clearInterval(playbackTimer);
     if (roomPollTimer) window.clearInterval(roomPollTimer);
+    stopChat();
 });
 </script>
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\RoomController;
 use App\Models\Room;
 use Illuminate\Http\Request;
@@ -33,10 +34,10 @@ Route::post('/rooms/{room_unique_id}/end', [RoomController::class, 'endRoom'])->
 Route::post('/rooms/{room_unique_id}/join', [RoomController::class, 'join'])->name('rooms.join');
 Route::get('/rooms/{room_unique_id}/participants', [RoomController::class, 'participants'])->name('rooms.participants');
 Route::post('/rooms/{room_unique_id}/participants/{participant_id}', [RoomController::class, 'decideParticipant'])->name('rooms.participants.decide');
-Route::get('/rooms/{room_unique_id}/messages', [RoomController::class, 'messages'])->name('rooms.messages');
-Route::post('/rooms/{room_unique_id}/messages', [RoomController::class, 'sendMessage'])->name('rooms.messages.store');
-Route::delete('/rooms/{room_unique_id}/messages/{message_id}', [RoomController::class, 'deleteMessage'])->name('rooms.messages.delete');
-Route::post('/rooms/{room_unique_id}/participants/{participant_id}/mute', [RoomController::class, 'muteParticipant'])->name('rooms.participants.mute');
+Route::get('/rooms/{room_unique_id}/messages', [ChatController::class, 'index'])->name('rooms.messages');
+Route::post('/rooms/{room_unique_id}/messages', [ChatController::class, 'store'])->name('rooms.messages.store');
+Route::delete('/rooms/{room_unique_id}/messages/{message_id}', [ChatController::class, 'destroy'])->name('rooms.messages.delete');
+Route::post('/rooms/{room_unique_id}/participants/{participant_id}/mute', [ChatController::class, 'muteParticipant'])->name('rooms.participants.mute');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login-form');
 Route::post('/login', [AuthController::class, 'login'])->name('login');

@@ -66,4 +66,8 @@ In another terminal, from the project directory, start Vite:
 
     npm run dev
 
-Open the URL shown by `php artisan serve` (usually http://127.0.0.1:8000) in your browser. Keep both terminal processes running while developing.
+In a third terminal, start the WebSocket server for live room chat:
+
+    php artisan reverb:start
+
+Open the URL shown by `php artisan serve` (usually http://127.0.0.1:8000) in your browser. Keep all three terminal processes running while developing.

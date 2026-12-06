@@ -6,6 +6,9 @@ import 'vue-sonner/style.css';
 import { ZiggyVue } from 'ziggy-js';
 import { createApp, h } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
+import echo from './echo';
+
+window.Echo = echo;
 
 createInertiaApp({
     resolve: name => {
